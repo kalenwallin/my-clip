@@ -71,6 +71,8 @@ Messages are checked on the phone. Only the code is copied and sent. A code is 4
 
 When a code reaches the Mac, a small popover appears under the menu bar icon for five seconds. Hover over it to see the code, or click it to close it.
 
+<img src=".github/readme/popover.png" width="596" alt="The popover with the code hidden, and with the code showing while the pointer is over it">
+
 Android 15 and newer can hide notifications that contain a code from other apps. Texts aren't affected. To let MyClip read codes from email and chats, run this once with the phone connected:
 
 ```sh
