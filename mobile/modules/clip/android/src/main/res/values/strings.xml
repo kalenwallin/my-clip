@@ -1,0 +1,4 @@
+<resources>
+  <string name="clip_service_label">MyClip</string>
+  <string name="clip_service_description">Notices when you copy something so MyClip can send it to your other devices over Tailscale. It looks for copy buttons and copied messages. It does not record or send anything else on your screen.</string>
+</resources>

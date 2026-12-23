@@ -1,0 +1,29 @@
+{
+  "expo": {
+    "name": "MyClip",
+    "slug": "my-clip",
+    "version": "1.0.0",
+    "scheme": "myclip",
+    "platforms": ["android"],
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#14120d",
+    "icon": "./icon.png",
+    "android": {
+      "package": "com.kalenwallin.myclip",
+      "allowBackup": false,
+      "adaptiveIcon": { "foregroundImage": "./launcher-foreground.png", "backgroundColor": "#14120d" },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.VIBRATE"
+      ]
+    },
+    "plugins": [
+      ["expo-splash-screen", { "backgroundColor": "#14120d", "image": "./mark.png", "imageWidth": 112 }],
+      "expo-font",
+      ["expo-build-properties", { "android": { "buildArchs": ["arm64-v8a"], "minSdkVersion": 29, "usesCleartextTraffic": true } }]
+    ]
+  }
+}

@@ -1,0 +1,15 @@
+node_modules/
+android/
+!mobile/modules/clip/android/
+mobile/modules/clip/android/build/
+ios/
+dist/
+.expo/
+.env*
+*.apk
+*.aab
+*.keystore
+*.idsig
+*.log
+.DS_Store
+mac/signing.local

@@ -1,0 +1,28 @@
+import { requireNativeModule, type NativeModule } from "expo";
+
+export type Device = { id: string; name: string; kind: "mac" | "android"; enabled: boolean; online: boolean };
+
+export type State = {
+  status: "unpaired" | "tailscale" | "connecting" | "connected";
+  /** This phone's device ID. */
+  id: string;
+  devices: Device[];
+  /** The last clip sent or received. `from` is missing when it was copied on this phone. */
+  last?: { kind: "Image" | "Text"; from?: string; time: number };
+  /** Whether the accessibility service is on. */
+  service: boolean;
+};
+
+declare class ClipModule extends NativeModule<{ change(event: { state: string }): void }> {
+  state(): Promise<string>;
+  read(): Promise<void>;
+  retry(): Promise<void>;
+  scan(): Promise<string | null>;
+  hostOf(link: string): Promise<string | null>;
+  pair(link: string): Promise<void>;
+  unpair(): Promise<void>;
+  toggle(id: string, enabled: boolean): Promise<void>;
+  openAccessibility(): Promise<void>;
+}
+
+export default requireNativeModule<ClipModule>("Clip");
