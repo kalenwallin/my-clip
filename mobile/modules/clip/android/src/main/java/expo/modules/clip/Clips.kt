@@ -109,6 +109,15 @@ class Clips(private val context: Context, private val onCopy: (Clip) -> Unit) {
     return clip
   }
 
+  /** Reads an image to send without putting it on this phone's clipboard. */
+  fun open(uri: Uri, type: String, onRead: (Clip) -> Unit) = worker.execute {
+    val copied = System.currentTimeMillis()
+    try {
+      val (mime, data) = encode(uri, type)
+      main.post { onRead(Clip(newId(), mime, data, copied)) }
+    } catch (e: Exception) { Log.w(TAG, "Could not read the screenshot", e) }
+  }
+
   private fun set(data: ClipData, clip: Clip) {
     try {
       board.setPrimaryClip(data)

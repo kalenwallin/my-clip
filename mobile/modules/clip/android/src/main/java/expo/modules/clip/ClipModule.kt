@@ -62,6 +62,10 @@ class ClipModule : Module() {
       Codes.setOn(requireNotNull(appContext.reactContext), on)
       Sync.onChange?.invoke()
     }.runOnQueue(Queues.MAIN)
+    AsyncFunction("setScreenshots") { on: Boolean ->
+      Screenshots.setOn(requireNotNull(appContext.reactContext), on)
+      Sync.onChange?.invoke()
+    }.runOnQueue(Queues.MAIN)
     AsyncFunction("openNotificationAccess") {
       val context = requireNotNull(appContext.reactContext)
       val intent = if (Build.VERSION.SDK_INT < 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)

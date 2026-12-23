@@ -102,6 +102,9 @@ object Sync {
     context.registerReceiver(object : BroadcastReceiver() {
       override fun onReceive(c: Context, intent: Intent) { if (!connected) reconnect() }
     }, IntentFilter(Intent.ACTION_SCREEN_ON))
+    Screenshots(context) { uri, type ->
+      if (enabled && host != null) clips.open(uri, type) { copied(it, "Screenshot") }
+    }.start()
     reconnect()
   }
 
@@ -179,6 +182,7 @@ object Sync {
     }
     return JSONObject().put("status", status).put("id", id).put("devices", devices()).put("last", last)
       .put("service", CopyService.running).put("codes", Codes.state(context))
+      .put("screenshots", Screenshots.state(context))
       .put("listening", offers.listening)
       .put("offer", offers.current?.let { JSONObject().put("name", it.name).put("number", it.number) }).toString()
   }

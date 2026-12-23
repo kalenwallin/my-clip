@@ -4,7 +4,9 @@ import {
   AppState,
   Image,
   Linking,
+  type Permission,
   PermissionsAndroid,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,7 +18,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Manrope_500Medium, Manrope_700Bold, useFonts } from "@expo-google-fonts/manrope";
-import { ArrowDownToLine, ArrowUpFromLine, KeyRound, Laptop, MousePointerClick, QrCode, Smartphone, WifiOff } from "lucide-react-native";
+import { ArrowDownToLine, ArrowUpFromLine, Camera, KeyRound, Laptop, MousePointerClick, QrCode, Smartphone, WifiOff, type LucideIcon } from "lucide-react-native";
 import Clip, { type Device, type State } from "./modules/clip";
 
 const amber = "#ffb83d",
@@ -95,44 +97,83 @@ function DeviceRow({ device, state, first }: { device: Device; state: State; fir
   );
 }
 
-const allowTexts = async () => {
-  const result = await PermissionsAndroid.request("android.permission.RECEIVE_SMS");
-  // Android stops asking after the permission is refused twice.
-  if (result === "never_ask_again") Linking.openSettings();
+const allow = async (...permissions: string[]) => {
+  const results = await PermissionsAndroid.requestMultiple(permissions as Permission[]);
+  // Android stops asking after a permission is refused twice.
+  if (Object.values(results).includes("never_ask_again")) Linking.openSettings();
   Clip.read();
 };
 
-function Codes({ codes }: { codes: State["codes"] }) {
-  const missing = [
-    !codes.texts && { label: "Allow texts", onPress: allowTexts },
-    !codes.notifications && { label: "Allow notifications", onPress: () => Clip.openNotificationAccess() },
-    !codes.battery && { label: "Allow while locked", onPress: () => Clip.allowBackground() },
-  ].filter((step) => !!step);
+type Step = { label: string; onPress: () => void };
+
+/** Something MyClip sends by itself, and the buttons for what Android still has to allow. */
+function Automatic(props: {
+  icon: LucideIcon; title: string; detail: string; label: string; on: boolean; onChange: (on: boolean) => void;
+  why: string; missing: (Step | false)[];
+}) {
+  const { icon: Icon, on } = props;
+  const missing = props.missing.filter((step) => !!step);
   return (
     <View style={s.card}>
       <View style={s.row}>
-        <KeyRound color={codes.on ? amber : dim} size={24} />
+        <Icon color={on ? amber : dim} size={24} />
         <View style={s.grow}>
-          <Text style={s.title}>One-time codes</Text>
-          <Text style={s.dim}>{codes.on ? "Copied from texts, emails and chats" : "Not copied"}</Text>
+          <Text style={s.title}>{props.title}</Text>
+          <Text style={s.dim}>{props.detail}</Text>
         </View>
         <Switch
-          accessibilityLabel="Copy one-time codes"
-          value={codes.on}
-          onValueChange={(on) => Clip.setCodes(on)}
+          accessibilityLabel={props.label}
+          value={on}
+          onValueChange={props.onChange}
           trackColor={{ true: amber, false: "#4a4436" }}
           thumbColor={white}
         />
       </View>
-      {codes.on && missing.length > 0 && (
+      {on && missing.length > 0 && (
         <View style={[s.pad, s.line]}>
-          <Text style={s.dim}>MyClip looks for codes on your phone. Only the code is copied and sent, never the message.</Text>
+          <Text style={s.dim}>{props.why}</Text>
           {missing.map((step) => <Button key={step.label} quiet {...step} />)}
         </View>
       )}
     </View>
   );
 }
+
+const Codes = ({ codes }: { codes: State["codes"] }) => (
+  <Automatic
+    icon={KeyRound}
+    title="One-time codes"
+    detail={codes.on ? "Copied from texts, emails and chats" : "Not copied"}
+    label="Copy one-time codes"
+    on={codes.on}
+    onChange={(on) => Clip.setCodes(on)}
+    why="MyClip looks for codes on your phone. Only the code is copied and sent, never the message."
+    missing={[
+      !codes.texts && { label: "Allow texts", onPress: () => allow("android.permission.RECEIVE_SMS") },
+      !codes.notifications && { label: "Allow notifications", onPress: () => Clip.openNotificationAccess() },
+      !codes.battery && { label: "Allow while locked", onPress: () => Clip.allowBackground() },
+    ]}
+  />
+);
+
+// Android 14 only offers to share some photos if the app names both permissions.
+const photos =
+  Number(Platform.Version) < 33 ? ["android.permission.READ_EXTERNAL_STORAGE"]
+  : Number(Platform.Version) < 34 ? ["android.permission.READ_MEDIA_IMAGES"]
+  : ["android.permission.READ_MEDIA_IMAGES", "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"];
+
+const Screenshots = ({ screenshots }: { screenshots: State["screenshots"] }) => (
+  <Automatic
+    icon={Camera}
+    title="Screenshots"
+    detail={screenshots.on ? "Sent when you take one" : "Not sent"}
+    label="Send screenshots"
+    on={screenshots.on}
+    onChange={(on) => Clip.setScreenshots(on)}
+    why="Android needs you to allow all photos so MyClip can see new screenshots. It doesn't open your other photos."
+    missing={[!screenshots.photos && { label: "Allow photos", onPress: () => allow(...photos) }]}
+  />
+);
 
 function Pair({ state, onLink }: { state: State; onLink: (link: string) => void }) {
   const [typing, setTyping] = useState(false);
@@ -272,6 +313,7 @@ function Main() {
             </View>
           )}
           <Codes codes={state.codes} />
+          <Screenshots screenshots={state.screenshots} />
           <View style={[s.card, s.row]}>
             {state.last?.from ? <ArrowDownToLine color={amber} size={22} /> : <ArrowUpFromLine color={amber} size={22} />}
             <View style={s.grow}>

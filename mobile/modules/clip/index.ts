@@ -8,7 +8,7 @@ export type State = {
   id: string;
   devices: Device[];
   /** The last clip sent or received. `from` is missing when it was copied on this phone. */
-  last?: { kind: "Image" | "Text" | "Code"; from?: string; time: number };
+  last?: { kind: "Image" | "Text" | "Code" | "Screenshot"; from?: string; time: number };
   /** Whether the accessibility service is on. */
   service: boolean;
   /** Whether a Mac can offer to pair. False while Tailscale is off. */
@@ -17,6 +17,8 @@ export type State = {
   offer?: { name: string; number: string };
   /** One-time codes: whether to copy them, and what Android allows. */
   codes: { on: boolean; texts: boolean; notifications: boolean; battery: boolean };
+  /** Screenshots: whether to send them, and whether Android allows reading photos. */
+  screenshots: { on: boolean; photos: boolean };
 };
 
 declare class ClipModule extends NativeModule<{ change(event: { state: string }): void }> {
@@ -30,6 +32,7 @@ declare class ClipModule extends NativeModule<{ change(event: { state: string })
   unpair(): Promise<void>;
   toggle(id: string, enabled: boolean): Promise<void>;
   setCodes(on: boolean): Promise<void>;
+  setScreenshots(on: boolean): Promise<void>;
   openNotificationAccess(): Promise<void>;
   allowBackground(): Promise<void>;
   openAccessibility(): Promise<void>;

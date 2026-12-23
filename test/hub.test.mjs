@@ -144,6 +144,24 @@ test("images go both ways unchanged", async () => {
   await wait(() => a.clips.at(-1)?.mime === "image/png" && a.clips.at(-1).data.length === png.length + 1);
 });
 
+test("an image that Clop compresses is not sent back as a new copy", async () => {
+  await a.copy(png, { mime: "image/png" });
+  await wait(() => b.clips.at(-1).data.equals(png));
+  const seen = [a.clips.length, b.clips.length];
+  writeFileSync(join(home, "small.png"), png.subarray(0, -1));
+  mac("clop", join(home, "small.png"));
+  await sleep(900);
+  assert.deepEqual([a.clips.length, b.clips.length], seen);
+  // The next clip still arrives, even right after Clop.
+  mac("clop", join(home, "small.png"));
+  await a.copy("after clop");
+  await wait(() => mac("get") === "after clop");
+  // An image copied on the Mac still syncs.
+  mac("clop", join(home, "small.png"));
+  mac("png", join(home, "small.png"));
+  await wait(() => a.clips.at(-1)?.data.length === png.length - 1);
+});
+
 test("a large image arrives whole", async () => {
   const big = Buffer.concat([png, Buffer.alloc(14 * 1024 * 1024, 7)]);
   await a.copy(big, { mime: "image/png" });

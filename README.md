@@ -18,7 +18,7 @@ Each clip can be up to 15 MB. Larger images are compressed to JPEG. Text is sync
 
 Copies that a password manager marks as sensitive stay on the device where they were made.
 
-One-time codes that arrive on the phone are copied and synced by themselves, even while it is locked.
+One-time codes that arrive on the phone are copied and synced by themselves, even while it is locked. Screenshots taken on the phone are sent to the Mac by themselves too.
 
 ## Set up
 
@@ -76,6 +76,14 @@ adb shell cmd appops set com.kalenwallin.myclip RECEIVE_SENSITIVE_NOTIFICATIONS 
 ```
 
 Use `default` instead of `allow` to undo it. You need to run it again if you uninstall the app.
+
+### Screenshots
+
+A screenshot taken on the phone goes straight to the Mac's clipboard, ready to paste. What you copied on the phone stays on its clipboard. Turn this on or off with **Screenshots** in the Android app.
+
+**Allow photos** lets MyClip see new files in the Screenshots folder. Choose **Allow all**, because Android leaves new screenshots out of a limited selection. MyClip only opens images saved in that folder in the last minute.
+
+Screenshots taken on the Mac sync when they are copied to the clipboard, for example with Control-Shift-Command-4. Ones that are only saved as files stay on the Mac.
 
 ### Limits
 
