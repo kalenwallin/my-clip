@@ -114,7 +114,7 @@ private struct Row: View {
                 .accessibilityLabel("Options for \(device.name)")
             }
             Toggle(device.name, isOn: Binding(get: { device.enabled }, set: { hub.setEnabled(device.id, $0) }))
-                .toggleStyle(.switch).labelsHidden().controlSize(.small)
+                .toggleStyle(AmberSwitch())
         }
         .padding(.horizontal, 10).padding(.vertical, 9)
         if removing {
@@ -132,6 +132,20 @@ private struct Row: View {
         if !device.enabled { return "Not syncing" }
         if device.kind == "mac" { return "This Mac" }
         return device.online ? "Connected" : "Offline"
+    }
+}
+
+/// The system switch turns gray while another app is active, so on and off look alike.
+private struct AmberSwitch: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button { withAnimation(.snappy(duration: 0.18)) { configuration.isOn.toggle() } } label: {
+            Capsule().fill(configuration.isOn ? amber : Color.secondary.opacity(0.35)).frame(width: 38, height: 22)
+                .overlay(alignment: configuration.isOn ? .trailing : .leading) {
+                    Circle().fill(.white).shadow(radius: 1, y: 0.5).padding(2)
+                }
+        }
+        .buttonStyle(.plain)
+        .accessibilityRepresentation { Toggle(isOn: configuration.$isOn) { configuration.label } }
     }
 }
 

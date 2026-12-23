@@ -1,0 +1,74 @@
+![MyClip cover art](.github/readme/cover.png)
+
+# MyClip
+
+Copy on your phone and paste on your Mac, or the other way around. MyClip syncs text and images between Android and macOS directly over Tailscale. There is no account and no server in the middle.
+
+![MyClip screenshots](.github/readme/screenshots.png)
+
+## How it works
+
+- The Mac app sits in the menu bar. It listens only on the Mac's Tailscale address, at port 3029, and passes clips between the Mac and every paired phone. Tailscale encrypts the traffic.
+- The Android app is built with Expo. A Kotlin module keeps one WebSocket open to the Mac and reads and writes the clipboard.
+- Either app can switch any device on or off, including the other one. A device that is off neither sends nor receives. A phone can always switch itself, even offline. Switching other devices needs a connection to the Mac.
+- The newest copy wins. Each clip carries its age instead of a time, so an old phone copy can't replace a newer Mac copy, even if the two clocks disagree.
+- A copy made offline is sent when the phone reconnects, unless something newer was copied meanwhile. Only the latest clip is kept, in memory.
+
+Each clip can be up to 15 MB. Larger images are compressed to JPEG. Text is synced without formatting. Files don't sync, except a single image copied in Finder.
+
+Copies that a password manager marks as sensitive stay on the device where they were made.
+
+## Set up
+
+You need Tailscale on both devices, plus Xcode, Node 24, JDK 17 and the Android SDK to build. Run from the project root.
+
+```sh
+mac/build.sh
+```
+
+This installs MyClip in /Applications and opens it at login. It signs with your Apple Development certificate if there is one. If you have several, put `SIGN_IDENTITY=<hash>` in `mac/signing.local`.
+
+Then build the Android app for an ARM64 phone and install it over USB. MyClip needs Android 10 or newer.
+
+```sh
+cd mobile
+npm ci
+npx expo prebuild --platform android --no-install
+cd android
+NODE_ENV=production ./gradlew assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+The release build uses a debug signing key. Use your own signing configuration for distribution. Expo Go can't run the app because of the Kotlin module.
+
+To pair, choose **Pair a Phone** in the Mac menu bar, then tap **Scan code** on the phone. The code works once and expires after ten minutes. Each phone gets its own token, and removing a phone on the Mac revokes it.
+
+Turn off other clipboard sync apps first, so two apps aren't updating the same clipboard.
+
+### Accessibility permission
+
+Android hides the clipboard from background apps. To send what you copy in other apps, turn on MyClip under **Settings → Accessibility → Installed apps**. If Android says the setting is restricted, open MyClip's App info, tap ⋮ and choose **Allow restricted settings**.
+
+The service watches for Android's clipboard preview, a copied message or a copy button. It then shows an invisible one-pixel window for a moment, because only the app with focus may read the clipboard. Unlike opening an activity, this leaves the keyboard and fullscreen video alone. Nothing else on the screen is stored or sent.
+
+Without the permission, the phone still receives clips, and sends the clipboard whenever you open MyClip.
+
+### Limits
+
+- An app that copies without a preview, message or button labeled Copy can be missed. Open MyClip to send it.
+- Android can show "pasted from your clipboard" when MyClip reads a copy. You can turn this off in Android's privacy settings.
+- One Mac acts as the hub, so phones can't sync with each other while it is asleep.
+
+## Development
+
+The hub tests run the built Mac app on a private pasteboard and connect simulated phones to it.
+
+```sh
+mac/build.sh --no-install
+node --test test/hub.test.mjs
+(cd mobile && npm run check)
+```
+
+After changing `mobile/logo.svg`, run `mobile/render-icons.sh`.
+
+MyClip replaces my use of [ClipSync](https://github.com/WinShell-Bhanu/Clipsync), which gave me the idea of using an accessibility service. It shares no code with it.
