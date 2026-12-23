@@ -12,7 +12,7 @@ Copy on your phone and paste on your Mac, or the other way around. MyClip syncs 
 - The Android app is built with Expo. A Kotlin module keeps one WebSocket open to the Mac and reads and writes the clipboard.
 - Either app can switch any device on or off, including the other one. A device that is off neither sends nor receives. A phone can always switch itself, even offline. Switching other devices needs a connection to the Mac.
 - The newest copy wins. Each clip carries its age instead of a time, so an old phone copy can't replace a newer Mac copy, even if the two clocks disagree.
-- A copy made offline is sent when the phone reconnects, unless something newer was copied meanwhile. Only the latest clip is kept, in memory.
+- A copy made offline is sent when the phone reconnects, unless something newer was copied meanwhile. Only the latest clip waits to be sent, and only in memory.
 
 Each clip can be up to 15 MB. Larger images are compressed to JPEG. Text is synced without formatting. Files don't sync, except a single image copied in Finder.
 
@@ -84,6 +84,15 @@ A screenshot taken on the phone goes straight to the Mac's clipboard, ready to p
 **Allow photos** lets MyClip see new files in the Screenshots folder. Choose **Allow all**, because Android leaves new screenshots out of a limited selection. MyClip only opens images saved in that folder in the last minute.
 
 Screenshots taken on the Mac sync when they are copied to the clipboard, for example with Control-Shift-Command-4. Ones that are only saved as files stay on the Mac.
+
+### History
+
+The Android app keeps what it sent and received, so you can copy it again. Tap **History** to see it, and tap an item to copy it and sync it. The Mac app has no history.
+
+- It keeps up to 100 items for 7 days, and up to 200 MB. Copying the same thing again moves it to the top.
+- One-time codes aren't saved, and neither is anything a password manager marks as sensitive. Other passwords you copy are, until you delete them.
+- It is encrypted with a key from Android's key store and stays on the phone. Turning history off deletes it.
+- It only has what reached the phone. If you copy several things on the Mac while the phone is disconnected, only the last one arrives.
 
 ### Limits
 

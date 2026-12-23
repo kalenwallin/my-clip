@@ -82,10 +82,10 @@ class Clips(private val context: Context, private val onCopy: (Clip) -> Unit) {
     onCopy(Clip(newId(), "text/plain", data, copied))
   }
 
-  /** Puts a clip from another device on the clipboard. This is allowed in the background. */
-  fun write(clip: Clip) {
+  /** Puts a clip on the clipboard. This is allowed in the background. */
+  fun write(clip: Clip, always: Boolean = false) {
     // Another clipboard app may already have delivered the same thing.
-    if (current?.contentEquals(clip.data) == true) return
+    if (!always && current?.contentEquals(clip.data) == true) return
     if (clip.isImage) {
       worker.execute {
         try {

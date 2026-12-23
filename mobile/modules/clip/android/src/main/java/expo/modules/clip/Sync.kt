@@ -45,6 +45,8 @@ object Sync {
 
   private lateinit var context: Context
   private lateinit var clips: Clips
+  lateinit var history: History
+    private set
   private val prefs by lazy { context.getSharedPreferences("sync", Context.MODE_PRIVATE) }
   private val connectivity by lazy { context.getSystemService(ConnectivityManager::class.java) }
   private val main = Handler(Looper.getMainLooper())
@@ -80,6 +82,7 @@ object Sync {
     started = true
     context = from.applicationContext
     clips = Clips(context) { copied(it) }
+    history = History(context, ::changed)
     val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_VPN)
       .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
     connectivity.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
@@ -182,7 +185,7 @@ object Sync {
     }
     return JSONObject().put("status", status).put("id", id).put("devices", devices()).put("last", last)
       .put("service", CopyService.running).put("codes", Codes.state(context))
-      .put("screenshots", Screenshots.state(context))
+      .put("screenshots", Screenshots.state(context)).put("history", history.state())
       .put("listening", offers.listening)
       .put("offer", offers.current?.let { JSONObject().put("name", it.name).put("number", it.number) }).toString()
   }
@@ -195,10 +198,21 @@ object Sync {
   /** Copies a one-time code here and sends it. */
   fun code(code: String) = copied(clips.copy(code), "Code")
 
+  /** Copies something from the history here and sends it. */
+  fun again(id: String, done: (Boolean) -> Unit) = history.open(id) { clip, kind ->
+    if (clip != null) {
+      clips.write(clip, always = true)
+      copied(clip, kind)
+    }
+    done(clip != null)
+  }
+
   private fun copied(clip: Clip, kind: String = kind(clip)) {
     if (!enabled || host == null) return
     prefs.edit().putLong("copied", clip.copied).remove("clip").apply()
     outbox = clip
+    // A one-time code is useless in a few minutes, and better not saved.
+    if (kind != "Code") history.add(clip, kind)
     note(kind, null)
     if (!connected) return reconnect()
     send(clip)
@@ -211,6 +225,7 @@ object Sync {
     clips.write(clip)
     prefs.edit().putString("clip", clip.id).remove("copied").apply()
     outbox = null
+    history.add(clip, kind(clip))
     note(kind(clip), clip.from ?: "another device")
   }
 

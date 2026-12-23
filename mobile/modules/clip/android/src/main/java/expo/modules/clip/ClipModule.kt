@@ -66,6 +66,12 @@ class ClipModule : Module() {
       Screenshots.setOn(requireNotNull(appContext.reactContext), on)
       Sync.onChange?.invoke()
     }.runOnQueue(Queues.MAIN)
+    AsyncFunction("history") { promise: Promise -> Sync.history.list { promise.resolve(it) } }.runOnQueue(Queues.MAIN)
+    AsyncFunction("small") { id: String, promise: Promise -> Sync.history.small(id) { promise.resolve(it) } }.runOnQueue(Queues.MAIN)
+    AsyncFunction("again") { id: String, promise: Promise -> Sync.again(id) { promise.resolve(it) } }.runOnQueue(Queues.MAIN)
+    AsyncFunction("forget") { id: String -> Sync.history.delete(id) }.runOnQueue(Queues.MAIN)
+    AsyncFunction("clearHistory") { Sync.history.clear() }.runOnQueue(Queues.MAIN)
+    AsyncFunction("setHistory") { on: Boolean -> Sync.history.setOn(on) }.runOnQueue(Queues.MAIN)
     AsyncFunction("openNotificationAccess") {
       val context = requireNotNull(appContext.reactContext)
       val intent = if (Build.VERSION.SDK_INT < 30) Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
