@@ -8,9 +8,15 @@ export type State = {
   id: string;
   devices: Device[];
   /** The last clip sent or received. `from` is missing when it was copied on this phone. */
-  last?: { kind: "Image" | "Text"; from?: string; time: number };
+  last?: { kind: "Image" | "Text" | "Code"; from?: string; time: number };
   /** Whether the accessibility service is on. */
   service: boolean;
+  /** Whether a Mac can offer to pair. False while Tailscale is off. */
+  listening: boolean;
+  /** A Mac that is asking to pair. It shows the same number. */
+  offer?: { name: string; number: string };
+  /** One-time codes: whether to copy them, and what Android allows. */
+  codes: { on: boolean; texts: boolean; notifications: boolean; battery: boolean };
 };
 
 declare class ClipModule extends NativeModule<{ change(event: { state: string }): void }> {
@@ -20,8 +26,12 @@ declare class ClipModule extends NativeModule<{ change(event: { state: string })
   scan(): Promise<string | null>;
   hostOf(link: string): Promise<string | null>;
   pair(link: string): Promise<void>;
+  accept(number: string): Promise<void>;
   unpair(): Promise<void>;
   toggle(id: string, enabled: boolean): Promise<void>;
+  setCodes(on: boolean): Promise<void>;
+  openNotificationAccess(): Promise<void>;
+  allowBackground(): Promise<void>;
   openAccessibility(): Promise<void>;
 }
 

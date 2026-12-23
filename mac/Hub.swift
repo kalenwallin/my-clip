@@ -49,6 +49,8 @@ final class Hub: ObservableObject {
     @Published private(set) var address: String?
     @Published private(set) var last: (text: String, time: Date)?
     @Published private(set) var pairing: String?
+    /// Shown here and on the phone, so you can tell this Mac's offer from another device's.
+    @Published private(set) var number: String?
     @Published private(set) var canRead = true
 
     private let clipboard: Clipboard
@@ -61,6 +63,7 @@ final class Hub: ObservableObject {
     private var listener: NWListener?
     private var code: String?
     private var codeExpiry = Date.distantPast
+    private var offer: Offer?
     private let macName = Host.current().localizedName ?? "Mac"
 
     /// The environment variables let the tests run a separate copy without touching the real clipboard.
@@ -79,8 +82,11 @@ final class Hub: ObservableObject {
             defaults: env["MYCLIP_HOME"].flatMap { _ in UserDefaults(suiteName: "com.kalenwallin.myclip.test") }
                 ?? .standard)
         code = env["MYCLIP_CODE"]
-        if code != nil { codeExpiry = .distantFuture }
         save()
+        if let code {
+            codeExpiry = .distantFuture
+            if env["MYCLIP_PHONE"] != nil { startOffer(code) }
+        }
         clipboard.onCopy = { [weak self] mime, data, copied in
             guard let self, self.saved.enabled else { return }
             _ = self.submit(Clip(mime: mime, data: data, copied: copied, origin: self.saved.id))
@@ -142,11 +148,22 @@ final class Hub: ObservableObject {
         self.code = code
         codeExpiry = .now + 600
         pairing = "myclip://pair?host=\(address)&port=\(port)&code=\(code)"
+        startOffer(code)
+    }
+
+    private func startOffer(_ code: String) {
+        let number = String(format: "%04d", Int.random(in: 0...9999))
+        self.number = number
+        offer?.cancel()
+        offer = Offer(name: macName, port: port, code: code, number: number)
     }
 
     func stopPairing() {
         code = nil
         pairing = nil
+        number = nil
+        offer?.cancel()
+        offer = nil
     }
 
     private func random() -> String {

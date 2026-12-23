@@ -4,6 +4,7 @@ import {
   AppState,
   Image,
   Linking,
+  PermissionsAndroid,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,7 +16,7 @@ import {
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { StatusBar } from "expo-status-bar";
 import { Manrope_500Medium, Manrope_700Bold, useFonts } from "@expo-google-fonts/manrope";
-import { ArrowDownToLine, ArrowUpFromLine, Laptop, MousePointerClick, QrCode, Smartphone, WifiOff } from "lucide-react-native";
+import { ArrowDownToLine, ArrowUpFromLine, KeyRound, Laptop, MousePointerClick, QrCode, Smartphone, WifiOff } from "lucide-react-native";
 import Clip, { type Device, type State } from "./modules/clip";
 
 const amber = "#ffb83d",
@@ -40,6 +41,7 @@ const s = StyleSheet.create({
   button: { alignItems: "center", justifyContent: "center", flexDirection: "row", gap: 9, minHeight: 50, borderRadius: 16, backgroundColor: amber, paddingHorizontal: 18 },
   buttonText: { color: ink, fontFamily: "Manrope_700Bold", fontSize: 16 },
   quiet: { backgroundColor: "#332e23" },
+  number: { color: amber, fontFamily: "Manrope_700Bold", fontSize: 40, letterSpacing: 6, textAlign: "center" },
   link: { alignSelf: "center", padding: 12 },
   field: { backgroundColor: "#14120d", color: white, borderRadius: 14, padding: 14, fontFamily: "Manrope_500Medium", fontSize: 15 },
 });
@@ -93,7 +95,46 @@ function DeviceRow({ device, state, first }: { device: Device; state: State; fir
   );
 }
 
-function Pair({ onLink }: { onLink: (link: string) => void }) {
+const allowTexts = async () => {
+  const result = await PermissionsAndroid.request("android.permission.RECEIVE_SMS");
+  // Android stops asking after the permission is refused twice.
+  if (result === "never_ask_again") Linking.openSettings();
+  Clip.read();
+};
+
+function Codes({ codes }: { codes: State["codes"] }) {
+  const missing = [
+    !codes.texts && { label: "Allow texts", onPress: allowTexts },
+    !codes.notifications && { label: "Allow notifications", onPress: () => Clip.openNotificationAccess() },
+    !codes.battery && { label: "Allow while locked", onPress: () => Clip.allowBackground() },
+  ].filter((step) => !!step);
+  return (
+    <View style={s.card}>
+      <View style={s.row}>
+        <KeyRound color={codes.on ? amber : dim} size={24} />
+        <View style={s.grow}>
+          <Text style={s.title}>One-time codes</Text>
+          <Text style={s.dim}>{codes.on ? "Copied from texts, emails and chats" : "Not copied"}</Text>
+        </View>
+        <Switch
+          accessibilityLabel="Copy one-time codes"
+          value={codes.on}
+          onValueChange={(on) => Clip.setCodes(on)}
+          trackColor={{ true: amber, false: "#4a4436" }}
+          thumbColor={white}
+        />
+      </View>
+      {codes.on && missing.length > 0 && (
+        <View style={[s.pad, s.line]}>
+          <Text style={s.dim}>MyClip looks for codes on your phone. Only the code is copied and sent, never the message.</Text>
+          {missing.map((step) => <Button key={step.label} quiet {...step} />)}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function Pair({ state, onLink }: { state: State; onLink: (link: string) => void }) {
   const [typing, setTyping] = useState(false);
   const [link, setLink] = useState("");
   const scan = async () => {
@@ -105,11 +146,25 @@ function Pair({ onLink }: { onLink: (link: string) => void }) {
       Alert.alert("Scanner unavailable", "Choose Copy Link on your Mac and paste the link here instead.");
     }
   };
+  const { offer } = state;
+  if (offer)
+    return (
+      <View style={[s.card, s.pad]} accessibilityLiveRegion="polite">
+        <Text style={s.title}>Pair with {offer.name}?</Text>
+        <Text style={s.dim}>What you copy will be sent to it. Only pair if your Mac shows this number:</Text>
+        <Text style={s.number} accessibilityLabel={offer.number.split("").join(" ")}>{offer.number}</Text>
+        <Button label="Pair" onPress={() => Clip.accept(offer.number)} />
+      </View>
+    );
   return (
     <View style={[s.card, s.pad]}>
       <Text style={s.title}>Pair with your Mac</Text>
-      <Text style={s.dim}>Open MyClip in the Mac menu bar, choose Pair a Phone, then scan the code. Both devices need Tailscale.</Text>
-      <Button label="Scan code" icon={<QrCode color={ink} size={20} />} onPress={scan} />
+      <Text style={s.dim}>
+        {state.listening
+          ? "Click MyClip in the Mac menu bar and choose Pair a Phone. Your Mac will appear here."
+          : "Connect Tailscale on this phone and your Mac first."}
+      </Text>
+      <Button quiet label="Scan code instead" icon={<QrCode color={white} size={20} />} onPress={scan} />
       {typing ? (
         <>
           <TextInput
@@ -192,7 +247,7 @@ function Main() {
       </View>
 
       {state.status === "unpaired" ? (
-        <Pair onLink={confirm} />
+        <Pair state={state} onLink={confirm} />
       ) : (
         <>
           {state.status === "tailscale" && (
@@ -216,6 +271,7 @@ function Main() {
               ))}
             </View>
           )}
+          <Codes codes={state.codes} />
           <View style={[s.card, s.row]}>
             {state.last?.from ? <ArrowDownToLine color={amber} size={22} /> : <ArrowUpFromLine color={amber} size={22} />}
             <View style={s.grow}>

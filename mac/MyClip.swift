@@ -69,10 +69,10 @@ struct Panel: View {
             .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 12))
 
             if let link = hub.pairing {
-                Pairing(link: link) { hub.stopPairing() }
+                Pairing(link: link, number: hub.number ?? "") { hub.stopPairing() }
             } else {
                 Button { hub.startPairing() } label: {
-                    Label("Pair a Phone", systemImage: "qrcode").frame(maxWidth: .infinity)
+                    Label("Pair a Phone", systemImage: "smartphone").frame(maxWidth: .infinity)
                 }
                 .controlSize(.large).disabled(hub.address == nil)
             }
@@ -168,18 +168,23 @@ private struct Notice: View {
 }
 
 private struct Pairing: View {
-    let link: String
+    let link, number: String
     let cancel: () -> Void
 
     var body: some View {
         VStack(spacing: 10) {
+            Text("Open MyClip on your phone and tap Pair. Make sure it shows this number:")
+                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(number).font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit().kerning(5)
+                .accessibilityLabel(number.map(String.init).joined(separator: " "))
+            Divider()
+            Text("Or tap Scan code instead.").font(.callout).foregroundStyle(.secondary)
             if let code {
-                Image(nsImage: code).interpolation(.none).resizable().frame(width: 190, height: 190)
+                Image(nsImage: code).interpolation(.none).resizable().frame(width: 150, height: 150)
                     .padding(10).background(.white, in: .rect(cornerRadius: 12))
                     .accessibilityLabel("Pairing QR code")
             }
-            Text("In MyClip on your phone, tap Scan code.")
-                .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack {
                 Button("Copy Link") {
                     // Marked as concealed so it isn't synced or kept by clipboard managers.

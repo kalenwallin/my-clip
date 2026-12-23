@@ -4,6 +4,7 @@ import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -26,7 +27,7 @@ const wait = async (check, ms = 5000) => {
 
 function launch() {
   app = spawn(join(root, "mac/dist/MyClip.app/Contents/MacOS/MyClip"), {
-    env: { ...process.env, MYCLIP_HOST: "127.0.0.1", MYCLIP_PORT: port, MYCLIP_HOME: home, MYCLIP_PASTEBOARD: board, MYCLIP_CODE: "code" },
+    env: { ...process.env, MYCLIP_HOST: "127.0.0.1", MYCLIP_PORT: port, MYCLIP_HOME: home, MYCLIP_PASTEBOARD: board, MYCLIP_CODE: "code", MYCLIP_PHONE: port + 1 },
     stdio: "ignore",
   });
 }
@@ -96,6 +97,21 @@ test("rejects unknown phones and wrong tokens", async () => {
   await imposter.connect({ code: undefined, token: "guess" });
   await wait(() => imposter.closed);
   assert.equal(a.closed, false);
+});
+
+test("offers to pair with a phone that is waiting", async () => {
+  const lines = [];
+  const phone = createServer((link) => {
+    let line = "";
+    link.on("data", (data) => (line += data)).on("end", () => lines.push(line)).on("error", () => {});
+  }).listen(port + 1, "127.0.0.1");
+  await wait(() => lines.length > 1, 8000);
+  phone.close();
+  const { type, code, number, port: to, name } = JSON.parse(lines[0]);
+  assert.deepEqual([type, code, to], ["offer", "code", port]);
+  assert.match(number, /^\d{4}$/);
+  assert.ok(name);
+  assert.equal(lines[0], lines[1]);
 });
 
 test("stores hashed tokens in a private file", () => {

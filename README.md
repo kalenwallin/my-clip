@@ -18,6 +18,8 @@ Each clip can be up to 15 MB. Larger images are compressed to JPEG. Text is sync
 
 Copies that a password manager marks as sensitive stay on the device where they were made.
 
+One-time codes that arrive on the phone are copied and synced by themselves, even while it is locked.
+
 ## Set up
 
 You need Tailscale on both devices, plus Xcode, Node 24, JDK 17 and the Android SDK to build. Run from the project root.
@@ -41,7 +43,11 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 
 The release build uses a debug signing key. Use your own signing configuration for distribution. Expo Go can't run the app because of the Kotlin module.
 
-To pair, choose **Pair a Phone** in the Mac menu bar, then tap **Scan code** on the phone. The code works once and expires after ten minutes. Each phone gets its own token, and removing a phone on the Mac revokes it.
+To pair, choose **Pair a Phone** in the Mac menu bar and open MyClip on the phone. Tap **Pair** when both show the same number. Or tap **Scan code instead** and scan the QR code.
+
+The Mac asks Tailscale for its devices and offers to pair with Android devices that are online and signed in to the same account. This needs the Tailscale app or its command line tool on the Mac. The phone listens for offers, on port 3030 of its Tailscale address, only while MyClip is open and unpaired. An offer can't tell which app on the phone receives it, so use the QR code if you don't trust an app installed there.
+
+An offer or code works once and expires after ten minutes. Each phone gets its own token, and removing a phone on the Mac revokes it.
 
 Turn off other clipboard sync apps first, so two apps aren't updating the same clipboard.
 
@@ -52,6 +58,24 @@ Android hides the clipboard from background apps. To send what you copy in other
 The service watches for Android's clipboard preview, a copied message or a copy button. It then shows an invisible one-pixel window for a moment, because only the app with focus may read the clipboard. Unlike opening an activity, this leaves the keyboard and fullscreen video alone. Nothing else on the screen is stored or sent.
 
 Without the permission, the phone still receives clips, and sends the clipboard whenever you open MyClip.
+
+### One-time codes
+
+MyClip copies sign-in codes from texts, emails and chat messages. Turn this on or off with **One-time codes** in the Android app, which also asks for what it needs:
+
+- **Allow texts** reads each text as it arrives, without waiting for the messaging app.
+- **Allow notifications** finds codes in email and chat notifications, including RCS chats.
+- **Allow while locked** exempts MyClip from battery optimization, so a code reaches the Mac while the phone sleeps.
+
+Messages are checked on the phone. Only the code is copied and sent. A code is 4 to 8 digits, or a short mix of letters and digits, near a word such as "code" or "verification". Each code is copied once, even when a text also shows a notification.
+
+Android 15 and newer can hide notifications that contain a code from other apps. Texts aren't affected. To let MyClip read codes from email and chats, run this once with the phone connected:
+
+```sh
+adb shell cmd appops set com.kalenwallin.myclip RECEIVE_SENSITIVE_NOTIFICATIONS allow
+```
+
+Use `default` instead of `allow` to undo it. You need to run it again if you uninstall the app.
 
 ### Limits
 
@@ -67,7 +91,10 @@ The hub tests run the built Mac app on a private pasteboard and connect simulate
 mac/build.sh --no-install
 node --test test/hub.test.mjs
 (cd mobile && npm run check)
+(cd mobile/android && ./gradlew :clip:testDebugUnitTest)
 ```
+
+The last one checks which messages count as a one-time code.
 
 After changing `mobile/logo.svg`, run `mobile/render-icons.sh`.
 

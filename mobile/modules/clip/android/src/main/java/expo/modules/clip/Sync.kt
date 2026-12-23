@@ -56,6 +56,11 @@ object Sync {
 
   private var started = false
   private var tailnet: Network? = null
+  /** This phone's Tailscale address. */
+  private var address: Inet4Address? = null
+  private val offers = Offers({ isTailscale(it) || emulator }, ::changed)
+  /** Whether the app is on screen. */
+  private var visible = false
   private var socket: WebSocket? = null
   private var connected = false
   private var failures = 0
@@ -74,20 +79,23 @@ object Sync {
     if (started) return
     started = true
     context = from.applicationContext
-    clips = Clips(context, ::copied)
+    clips = Clips(context) { copied(it) }
     val request = NetworkRequest.Builder().addTransportType(NetworkCapabilities.TRANSPORT_VPN)
       .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
     connectivity.registerNetworkCallback(request, object : ConnectivityManager.NetworkCallback() {
       override fun onLinkPropertiesChanged(network: Network, link: LinkProperties) {
-        val ours = link.linkAddresses.any { isTailscale(it.address as? Inet4Address) }
+        val found = link.linkAddresses.firstNotNullOfOrNull { (it.address as? Inet4Address)?.takeIf(::isTailscale) }
+        val ours = found != null
+        if (ours) { address = found; listen() }
         if (ours && network != tailnet) { tailnet = network; reconnect() }
         else if (!ours && network == tailnet) onLost(network)
       }
       override fun onLost(network: Network) {
         if (network != tailnet) return
         tailnet = null
+        address = null
+        listen()
         disconnect()
-        changed()
       }
     }, main)
     // Waits for the screen instead of retrying in a pocket. The clipboard is only needed when it is on.
@@ -98,6 +106,21 @@ object Sync {
   }
 
   // Pairing
+
+  fun setVisible(on: Boolean) {
+    visible = on
+    listen()
+  }
+
+  /** Lets a Mac offer to pair, but only while someone is there to see it. */
+  private fun listen() {
+    val address = if (emulator) java.net.InetAddress.getByName("127.0.0.1") else address
+    if (visible && host == null && address != null) offers.start(address) else offers.stop()
+    changed()
+  }
+
+  /** Pairs with the Mac on screen. The number guards against an offer that changed during the tap. */
+  fun accept(number: String) { offers.current?.takeIf { it.number == number }?.let { pair(it.link) } }
 
   /** Reads a pairing link. Returns the address to confirm, or null if it isn't one from MyClip on a tailnet. */
   fun hostOf(link: String): String? {
@@ -117,7 +140,7 @@ object Sync {
     prefs.edit().putString("host", host).putInt("port", uri.getQueryParameter("port")!!.toInt())
       .putString("code", uri.getQueryParameter("code")).apply()
     reconnect()
-    changed()
+    listen()
   }
 
   fun unpair() {
@@ -126,7 +149,7 @@ object Sync {
     last = null
     prefs.edit().remove("host").remove("port").remove("code").remove("token").remove("devices")
       .remove("clip").remove("copied").remove("toggled").putBoolean("enabled", true).apply()
-    changed()
+    listen()
   }
 
   // Devices
@@ -155,7 +178,9 @@ object Sync {
       else -> "connecting"
     }
     return JSONObject().put("status", status).put("id", id).put("devices", devices()).put("last", last)
-      .put("service", CopyService.running).toString()
+      .put("service", CopyService.running).put("codes", Codes.state(context))
+      .put("listening", offers.listening)
+      .put("offer", offers.current?.let { JSONObject().put("name", it.name).put("number", it.number) }).toString()
   }
 
   // Clips
@@ -163,12 +188,18 @@ object Sync {
   /** Reads the clipboard. One of the app's windows must have focus. */
   fun read() { if (started) clips.read(enabled && host != null) }
 
-  private fun copied(clip: Clip) {
+  /** Copies a one-time code here and sends it. */
+  fun code(code: String) = copied(clips.copy(code), "Code")
+
+  private fun copied(clip: Clip, kind: String = kind(clip)) {
     if (!enabled || host == null) return
     prefs.edit().putLong("copied", clip.copied).remove("clip").apply()
     outbox = clip
-    note(clip, null)
-    if (connected) send(clip) else reconnect()
+    note(kind, null)
+    if (!connected) return reconnect()
+    send(clip)
+    // While the phone sleeps, a connection can die without either side noticing.
+    if (clip.data.size < 65536) main.postDelayed({ if (outbox === clip && connected) reconnect() }, 4000)
   }
 
   private fun received(clip: Clip) {
@@ -176,11 +207,13 @@ object Sync {
     clips.write(clip)
     prefs.edit().putString("clip", clip.id).remove("copied").apply()
     outbox = null
-    note(clip, clip.from ?: "another device")
+    note(kind(clip), clip.from ?: "another device")
   }
 
-  private fun note(clip: Clip, from: String?) {
-    last = JSONObject().put("kind", if (clip.isImage) "Image" else "Text").put("from", from).put("time", System.currentTimeMillis())
+  private fun kind(clip: Clip) = if (clip.isImage) "Image" else "Text"
+
+  private fun note(kind: String, from: String?) {
+    last = JSONObject().put("kind", kind).put("from", from).put("time", System.currentTimeMillis())
     changed()
   }
 

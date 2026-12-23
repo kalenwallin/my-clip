@@ -102,6 +102,13 @@ class Clips(private val context: Context, private val onCopy: (Clip) -> Unit) {
     } else set(ClipData.newPlainText(LABEL, String(clip.data)), clip)
   }
 
+  /** Copies text that MyClip found itself, and returns it as a clip to send. */
+  fun copy(text: String): Clip {
+    val clip = Clip(newId(), "text/plain", text.toByteArray(), System.currentTimeMillis())
+    set(ClipData.newPlainText(LABEL, text), clip)
+    return clip
+  }
+
   private fun set(data: ClipData, clip: Clip) {
     try {
       board.setPrimaryClip(data)
