@@ -2,7 +2,7 @@ import CoreImage.CIFilterBuiltins
 import ServiceManagement
 import SwiftUI
 
-private let amber = Color(red: 1, green: 0.72, blue: 0.24)
+let amber = Color(red: 1, green: 0.72, blue: 0.24)
 
 @main
 struct MyClipApp: App {

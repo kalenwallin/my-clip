@@ -69,6 +69,8 @@ MyClip copies sign-in codes from texts, emails and chat messages. Turn this on o
 
 Messages are checked on the phone. Only the code is copied and sent. A code is 4 to 8 digits, or a short mix of letters and digits, near a word such as "code" or "verification". Each code is copied once, even when a text also shows a notification.
 
+When a code reaches the Mac, a small popover appears under the menu bar icon for five seconds. Hover over it to see the code, or click it to close it.
+
 Android 15 and newer can hide notifications that contain a code from other apps. Texts aren't affected. To let MyClip read codes from email and chats, run this once with the phone connected:
 
 ```sh

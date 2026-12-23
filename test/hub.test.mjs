@@ -59,8 +59,8 @@ class Phone {
     return this;
   }
   json(m) { this.ws.send(JSON.stringify(m)); }
-  async copy(data, { mime = "text/plain", age = 0, clip = crypto.randomUUID() } = {}) {
-    const header = Buffer.from(JSON.stringify({ clip, mime, age })), size = Buffer.alloc(4);
+  async copy(data, { mime = "text/plain", age = 0, clip = crypto.randomUUID(), code } = {}) {
+    const header = Buffer.from(JSON.stringify({ clip, mime, age, code })), size = Buffer.alloc(4);
     size.writeUInt32BE(header.length);
     this.ws.send(Buffer.concat([size, header, Buffer.from(data)]));
     await wait(() => this.receipts.includes(clip));
@@ -127,6 +127,15 @@ test("text goes from phone to Mac and the other phone, without an echo", async (
   await sleep(700);
   assert.equal(a.clips.length, 0);
   assert.equal(b.clips.length, 1);
+});
+
+test("a one-time code stays marked, so other phones don't save it", async () => {
+  await a.copy("482913", { code: true });
+  await wait(() => mac("get") === "482913" && b.has("482913"));
+  assert.equal(b.clips.at(-1).code, true);
+  await a.copy("just text");
+  await wait(() => b.has("just text"));
+  assert.equal(b.clips.at(-1).code, undefined);
 });
 
 test("text goes from Mac to phones", async () => {

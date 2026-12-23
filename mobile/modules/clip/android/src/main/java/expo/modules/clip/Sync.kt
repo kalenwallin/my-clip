@@ -196,7 +196,7 @@ object Sync {
   fun read() { if (started) clips.read(enabled && host != null) }
 
   /** Copies a one-time code here and sends it. */
-  fun code(code: String) = copied(clips.copy(code), "Code")
+  fun code(code: String) = copied(clips.copy(code))
 
   /** Copies something from the history here and sends it. */
   fun again(id: String, done: (Boolean) -> Unit) = history.open(id) { clip, kind ->
@@ -212,7 +212,7 @@ object Sync {
     prefs.edit().putLong("copied", clip.copied).remove("clip").apply()
     outbox = clip
     // A one-time code is useless in a few minutes, and better not saved.
-    if (kind != "Code") history.add(clip, kind)
+    if (!clip.isCode) history.add(clip, kind)
     note(kind, null)
     if (!connected) return reconnect()
     send(clip)
@@ -225,11 +225,11 @@ object Sync {
     clips.write(clip)
     prefs.edit().putString("clip", clip.id).remove("copied").apply()
     outbox = null
-    history.add(clip, kind(clip))
+    if (!clip.isCode) history.add(clip, kind(clip))
     note(kind(clip), clip.from ?: "another device")
   }
 
-  private fun kind(clip: Clip) = if (clip.isImage) "Image" else "Text"
+  private fun kind(clip: Clip) = if (clip.isCode) "Code" else if (clip.isImage) "Image" else "Text"
 
   private fun note(kind: String, from: String?) {
     last = JSONObject().put("kind", kind).put("from", from).put("time", System.currentTimeMillis())
@@ -320,8 +320,10 @@ object Sync {
 
   /** A 4-byte length, the header as JSON, then the content. */
   private fun send(clip: Clip) {
-    val header = JSONObject().put("clip", clip.id).put("mime", clip.mime)
-      .put("age", (System.currentTimeMillis() - clip.copied).coerceAtLeast(0).toDouble()).toString().toByteArray()
+    val json = JSONObject().put("clip", clip.id).put("mime", clip.mime)
+      .put("age", (System.currentTimeMillis() - clip.copied).coerceAtLeast(0).toDouble())
+    if (clip.isCode) json.put("code", true)
+    val header = json.toString().toByteArray()
     val data = ByteBuffer.allocate(4 + header.size + clip.data.size).putInt(header.size).put(header).put(clip.data)
     data.flip()
     socket?.send(data.toByteString())
@@ -333,7 +335,7 @@ object Sync {
     val content = ByteArray(data.remaining()).also { data.get(it) }
     val json = JSONObject(String(header))
     return Clip(json.getString("clip"), json.getString("mime"), content,
-      System.currentTimeMillis() - json.getDouble("age").toLong(), json.optString("from").ifEmpty { null })
+      System.currentTimeMillis() - json.getDouble("age").toLong(), json.optString("from").ifEmpty { null }, json.optBoolean("code"))
   }
 
   /** Tailscale gives every device an address in 100.64.0.0/10. */

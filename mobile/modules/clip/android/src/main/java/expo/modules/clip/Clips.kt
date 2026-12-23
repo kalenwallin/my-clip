@@ -22,7 +22,9 @@ const val CLIP_LIMIT = 15 * 1024 * 1024
 const val TAG = "MyClip"
 
 /** A clip and the wall-clock time it was copied, in milliseconds. */
-class Clip(val id: String, val mime: String, val data: ByteArray, val copied: Long, val from: String? = null) {
+class Clip(val id: String, val mime: String, val data: ByteArray, val copied: Long, val from: String? = null,
+  /** A one-time code found in a message. */
+  val isCode: Boolean = false) {
   val isImage get() = mime.startsWith("image/")
 }
 
@@ -102,10 +104,10 @@ class Clips(private val context: Context, private val onCopy: (Clip) -> Unit) {
     } else set(ClipData.newPlainText(LABEL, String(clip.data)), clip)
   }
 
-  /** Copies text that MyClip found itself, and returns it as a clip to send. */
-  fun copy(text: String): Clip {
-    val clip = Clip(newId(), "text/plain", text.toByteArray(), System.currentTimeMillis())
-    set(ClipData.newPlainText(LABEL, text), clip)
+  /** Copies a one-time code, and returns it as a clip to send. */
+  fun copy(code: String): Clip {
+    val clip = Clip(newId(), "text/plain", code.toByteArray(), System.currentTimeMillis(), isCode = true)
+    set(ClipData.newPlainText(LABEL, code), clip)
     return clip
   }
 

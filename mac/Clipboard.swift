@@ -11,6 +11,8 @@ struct Clip {
     let copied: Date
     /// Device that copied it.
     let origin: String
+    /// A one-time code that the phone found in a message.
+    var isCode = false
 
     var isImage: Bool { mime.hasPrefix("image/") }
 }

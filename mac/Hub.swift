@@ -40,6 +40,8 @@ private struct Header: Codable {
     /// Milliseconds since it was copied. Ages stay correct when the two clocks disagree.
     let age: Double
     var from: String?
+    /// Set for a one-time code.
+    var code: Bool?
 }
 
 /// Accepts phones over Tailscale and passes clips between them and the Mac.
@@ -54,6 +56,7 @@ final class Hub: ObservableObject {
     @Published private(set) var canRead = true
 
     private let clipboard: Clipboard
+    private let popover = CodePopover()
     private let file: URL
     private let host: String?
     private let port: UInt16
@@ -189,7 +192,8 @@ final class Hub: ObservableObject {
             if let link = links[phone.id] { send(link, clip) }
         }
         let name = devices.first { $0.id == clip.origin }?.name ?? "another device"
-        last = ("\(clip.isImage ? "Image" : "Text") from \(name)", .now)
+        last = ("\(clip.isCode ? "Code" : clip.isImage ? "Image" : "Text") from \(name)", .now)
+        if clip.isCode, saved.enabled { popover.show(String(decoding: clip.data, as: UTF8.self), from: name) }
         return true
     }
 
@@ -339,7 +343,8 @@ final class Hub: ObservableObject {
         struct Receipt: Encodable { let type = "receipt"; let clip: String }
         if saved.phones.first(where: { $0.id == id })?.enabled == true {
             _ = submit(Clip(
-                id: header.clip, mime: header.mime, data: content, copied: .now - max(0, header.age) / 1000, origin: id))
+                id: header.clip, mime: header.mime, data: content, copied: .now - max(0, header.age) / 1000, origin: id,
+                isCode: header.code == true && header.mime == "text/plain" && content.count <= 20))
         }
         // The phone keeps a clip until it is received, then forgets it even if something newer won.
         send(link, Receipt(clip: header.clip))
@@ -358,7 +363,8 @@ final class Hub: ObservableObject {
     private func send(_ link: NWConnection, _ clip: Clip) {
         let name = devices.first { $0.id == clip.origin }?.name
         let header = Header(
-            clip: clip.id, mime: clip.mime, age: max(0, Date.now.timeIntervalSince(clip.copied) * 1000), from: name)
+            clip: clip.id, mime: clip.mime, age: max(0, Date.now.timeIntervalSince(clip.copied) * 1000), from: name,
+            code: clip.isCode ? true : nil)
         guard let json = try? JSONEncoder().encode(header) else { return }
         var data = withUnsafeBytes(of: UInt32(json.count).bigEndian) { Data($0) }
         data.append(json)
