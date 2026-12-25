@@ -25,9 +25,9 @@ class CopyService : AccessibilityService() {
   private var probe: View? = null
   private val words by lazy {
     // Android's own translation of Copy and Cut, plus English for apps that aren't translated.
-    listOf(getString(android.R.string.copy), getString(android.R.string.cut), "copy", "copied", "cut")
-      .map { Regex("(?<!\\p{L})${Regex.escape(it)}(?!\\p{L})", RegexOption.IGNORE_CASE) }
+    listOf(getString(android.R.string.copy), getString(android.R.string.cut), "copy", "copied", "cut").map(::word)
   }
+  private val copied = word("copied")
 
   override fun onServiceConnected() {
     running = true
@@ -59,8 +59,14 @@ class CopyService : AccessibilityService() {
       event.source?.findAccessibilityNodeInfosByViewId("$SYSTEM:id/clipboard_ui")?.isNotEmpty() == true) return true
     // Some phones replace that preview with a message, and older ones show nothing. Look for the button too.
     val text = (event.text + event.contentDescription).filterNotNull().joinToString(" ")
-    return text.length <= 200 && words.any { it.containsMatchIn(text) }
+    if (text.length > 200) return false
+    // The toolbar over selected text is a window that offers Copy. Taking focus then would hide it, and it
+    // would come back and start this again. So a new window only counts if it says something was copied.
+    if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) return copied.containsMatchIn(text)
+    return words.any { it.containsMatchIn(text) }
   }
+
+  private fun word(text: String) = Regex("(?<!\\p{L})${Regex.escape(text)}(?!\\p{L})", RegexOption.IGNORE_CASE)
 
   private fun look() {
     if (probe != null) return
