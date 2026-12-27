@@ -1,1 +1,1 @@
-When making changes to the Android app, build and install the apk on the connected Samsung Galaxy S22 Ultra via ADB. If the device is not connected, then send the APK to the device via Blip using the `ardia computer` cli command.
+When making changes to the Android app, build and install the apk on the connected Samsung Galaxy S22 Ultra via ADB. If the device is not connected, then send the APK to the device with `mysend <apk> --to s22`.
